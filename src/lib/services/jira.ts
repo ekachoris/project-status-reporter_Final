@@ -83,7 +83,7 @@ export class JiraClient {
 
   async searchIssues(jql: string): Promise<JiraIssue[]> {
     try {
-      const url = `${this.baseUrl}/rest/api/3/search`;
+      const url = `${this.baseUrl}/rest/api/3/search/jql`;
       console.log(`[Jira] Searching issues with JQL: ${jql}`);
       const response = await axios.get(url, {
         headers: this.getAuthHeader(),
@@ -100,7 +100,7 @@ export class JiraClient {
         console.error('[Jira] Response status:', error.response.status);
         console.error('[Jira] Response data:', error.response.data);
       }
-      throw new Error('Failed to search Jira issues');
+      throw error;
     }
   }
 
