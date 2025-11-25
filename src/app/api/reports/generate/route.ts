@@ -7,6 +7,8 @@ import { ClickUpClient } from '@/lib/services/clickup';
 import { JiraClient } from '@/lib/services/jira';
 import { ClaudeClient } from '@/lib/services/claude';
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export async function POST(request: NextRequest) {
   try {
     const db = await getDatabase();
@@ -63,7 +65,14 @@ export async function POST(request: NextRequest) {
     };
 
     // Process each project
-    for (const project of projects) {
+    for (let i = 0; i < projects.length; i++) {
+      const project = projects[i];
+
+      // Add a small delay between projects to avoid rate limiting
+      if (i > 0) {
+        await sleep(500);
+      }
+
       try {
         let tasksData = '';
 
