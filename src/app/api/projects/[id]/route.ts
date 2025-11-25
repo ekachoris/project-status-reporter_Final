@@ -9,7 +9,7 @@ export async function PUT(
   const { id: projectId } = await params;
   try {
     const body = await request.json();
-    const { name, description, clickupListId, searchKeywords, customPrompt, deadline } = body;
+    const { name, description, clickupListId, taskIds, searchKeywords, jiraProjectKey, jiraIssueKeys, jiraJQL, customPrompt, deadline, includeInBossReport } = body;
 
     if (!name || !customPrompt) {
       return NextResponse.json(
@@ -35,9 +35,14 @@ export async function PUT(
     project.name = name;
     project.description = description;
     project.clickupListId = clickupListId || null;
+    project.taskIds = taskIds || null;
+    project.jiraProjectKey = jiraProjectKey || null;
+    project.jiraIssueKeys = jiraIssueKeys || null;
+    project.jiraJQL = jiraJQL || null;
     project.searchKeywords = searchKeywords || '';
     project.customPrompt = customPrompt;
     project.deadline = deadline ? new Date(deadline) : null;
+    project.includeInBossReport = includeInBossReport !== false;
 
     const updatedProject = await projectRepository.save(project);
 

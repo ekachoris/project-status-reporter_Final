@@ -6,6 +6,9 @@ interface Settings {
   clickupApiKey?: string;
   claudeApiKey?: string;
   clickupTeamId?: string;
+  jiraUrl?: string;
+  jiraUsername?: string;
+  jiraApiToken?: string;
   gmailUser?: string;
   gmailAppPassword?: string;
   bossEmail?: string;
@@ -135,6 +138,69 @@ export default function SettingsPage() {
                 <p className="text-xs text-gray-500 mt-1">
                   Required for keyword search. Get from ClickUp URL:{' '}
                   <code className="bg-gray-100 px-1">team/[TEAM_ID]</code>
+                </p>
+              </div>
+            </div>
+
+            <div className="border-t pt-6">
+              <h2 className="text-xl font-semibold mb-4">Jira Configuration</h2>
+
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Jira URL
+                </label>
+                <input
+                  type="text"
+                  name="jiraUrl"
+                  value={settings.jiraUrl || ''}
+                  onChange={handleChange}
+                  placeholder="https://your-domain.atlassian.net"
+                  className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  Your Jira instance URL (e.g., https://company.atlassian.net)
+                </p>
+              </div>
+
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Jira Username/Email
+                </label>
+                <input
+                  type="email"
+                  name="jiraUsername"
+                  value={settings.jiraUsername || ''}
+                  onChange={handleChange}
+                  placeholder="your-email@company.com"
+                  className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  Your Jira account email address
+                </p>
+              </div>
+
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Jira API Token
+                </label>
+                <input
+                  type="password"
+                  name="jiraApiToken"
+                  value={settings.jiraApiToken || ''}
+                  onChange={handleChange}
+                  placeholder="jira_xxxx..."
+                  className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  Generate an API token from your{' '}
+                  <a
+                    href="https://id.atlassian.com/manage-profile/security/api-tokens"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-blue-500 underline"
+                  >
+                    Atlassian Account Settings
+                  </a>
                 </p>
               </div>
             </div>

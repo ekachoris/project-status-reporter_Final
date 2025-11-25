@@ -8,10 +8,15 @@ interface Project {
   name: string;
   description: string;
   clickupListId: string | null;
+  taskIds: string | null;
+  jiraProjectKey: string | null;
+  jiraIssueKeys: string | null;
+  jiraJQL: string | null;
   searchKeywords: string;
   customPrompt: string;
   deadline: string | null;
   active: boolean;
+  includeInBossReport: boolean;
 }
 
 export default function ProjectsPage() {
@@ -23,9 +28,14 @@ export default function ProjectsPage() {
     name: '',
     description: '',
     clickupListId: '',
+    taskIds: '',
+    jiraProjectKey: '',
+    jiraIssueKeys: '',
+    jiraJQL: '',
     searchKeywords: '',
     customPrompt: '',
     deadline: '',
+    includeInBossReport: true,
   });
 
   useEffect(() => {
@@ -49,10 +59,10 @@ export default function ProjectsPage() {
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
-    const { name, value } = e.target;
+    const { name, value, type } = e.target as HTMLInputElement;
     setFormData((prev) => ({
       ...prev,
-      [name]: value,
+      [name]: type === 'checkbox' ? (e.target as HTMLInputElement).checked : value,
     }));
   };
 
@@ -94,9 +104,14 @@ export default function ProjectsPage() {
       name: project.name,
       description: project.description,
       clickupListId: project.clickupListId || '',
+      taskIds: project.taskIds || '',
+      jiraProjectKey: project.jiraProjectKey || '',
+      jiraIssueKeys: project.jiraIssueKeys || '',
+      jiraJQL: project.jiraJQL || '',
       searchKeywords: project.searchKeywords,
       customPrompt: project.customPrompt,
       deadline: project.deadline || '',
+      includeInBossReport: project.includeInBossReport,
     });
     setEditingId(project.id);
     setShowForm(true);
@@ -126,9 +141,14 @@ export default function ProjectsPage() {
       name: '',
       description: '',
       clickupListId: '',
+      taskIds: '',
+      jiraProjectKey: '',
+      jiraIssueKeys: '',
+      jiraJQL: '',
       searchKeywords: '',
       customPrompt: '',
       deadline: '',
+      includeInBossReport: true,
     });
     setEditingId(null);
     setShowForm(false);
@@ -196,7 +216,7 @@ export default function ProjectsPage() {
                 </label>
                 <textarea
                   name="description"
-                  value={formData.description}
+                  value={formData.description || ''}
                   onChange={handleInputChange}
                   placeholder="Brief description of the project"
                   rows={2}
@@ -214,24 +234,94 @@ export default function ProjectsPage() {
                     name="clickupListId"
                     value={formData.clickupListId}
                     onChange={handleInputChange}
-                    placeholder="Leave empty if using keywords"
+                    placeholder="Leave empty if using other options"
                     className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   />
                 </div>
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Search Keywords
+                    Task IDs (comma-separated)
                   </label>
                   <input
                     type="text"
-                    name="searchKeywords"
-                    value={formData.searchKeywords}
+                    name="taskIds"
+                    value={formData.taskIds}
                     onChange={handleInputChange}
-                    placeholder="Leave empty if using List ID"
+                    placeholder="e.g. abc123,def456,ghi789"
                     className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   />
                 </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Jira Project Key
+                  </label>
+                  <input
+                    type="text"
+                    name="jiraProjectKey"
+                    value={formData.jiraProjectKey}
+                    onChange={handleInputChange}
+                    placeholder="e.g., DEV, BACKEND"
+                    className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    Optional - Jira project key
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Jira Issue Keys (comma-separated)
+                  </label>
+                  <input
+                    type="text"
+                    name="jiraIssueKeys"
+                    value={formData.jiraIssueKeys}
+                    onChange={handleInputChange}
+                    placeholder="e.g., DEV-123,DEV-456"
+                    className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    Fetch specific issues
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Jira JQL Query
+                  </label>
+                  <input
+                    type="text"
+                    name="jiraJQL"
+                    value={formData.jiraJQL}
+                    onChange={handleInputChange}
+                    placeholder="e.g., project=DEV AND status=In Progress"
+                    className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    JQL search query
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Search Keywords
+                </label>
+                <input
+                  type="text"
+                  name="searchKeywords"
+                  value={formData.searchKeywords}
+                  onChange={handleInputChange}
+                  placeholder="e.g. Q4 planning, marketing refresh (leave empty if using List ID or Task IDs)"
+                  className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  Searches across your entire workspace. Requires Team ID in settings.
+                </p>
               </div>
 
               <div>
@@ -260,6 +350,20 @@ export default function ProjectsPage() {
                   onChange={handleInputChange}
                   className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
+              </div>
+
+              <div className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  id="includeInBossReport"
+                  name="includeInBossReport"
+                  checked={formData.includeInBossReport}
+                  onChange={handleInputChange}
+                  className="w-4 h-4 rounded border-gray-300 focus:ring-2 focus:ring-blue-500"
+                />
+                <label htmlFor="includeInBossReport" className="text-sm font-medium text-gray-700">
+                  Include in Boss Report
+                </label>
               </div>
 
               <div className="flex gap-4 mt-6">
@@ -314,7 +418,22 @@ export default function ProjectsPage() {
                 <div className="text-sm text-gray-500 space-y-1">
                   {project.clickupListId && (
                     <p>
-                      <span className="font-medium">List ID:</span> {project.clickupListId}
+                      <span className="font-medium">ClickUp List ID:</span> {project.clickupListId}
+                    </p>
+                  )}
+                  {project.taskIds && (
+                    <p>
+                      <span className="font-medium">ClickUp Task IDs:</span> {project.taskIds}
+                    </p>
+                  )}
+                  {project.jiraIssueKeys && (
+                    <p>
+                      <span className="font-medium">Jira Issue Keys:</span> {project.jiraIssueKeys}
+                    </p>
+                  )}
+                  {project.jiraJQL && (
+                    <p>
+                      <span className="font-medium">Jira JQL:</span> {project.jiraJQL}
                     </p>
                   )}
                   {project.searchKeywords && (

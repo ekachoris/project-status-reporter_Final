@@ -12,6 +12,7 @@ interface ClickupTask {
   due_date: string | null;
   custom_fields: Array<{ id: string; value: string }>;
   description: string | null;
+  assignees: Array<{ username: string; email?: string }> | null;
 }
 
 interface ClickupList {
@@ -75,6 +76,30 @@ export class ClickUpClient {
     }
   }
 
+  async getTasksById(taskIds: string[]): Promise<ClickupTask[]> {
+    try {
+      const tasks: ClickupTask[] = [];
+      for (const taskId of taskIds) {
+        const response = await axios.get(
+          `${CLICKUP_API_BASE}/task/${taskId}`,
+          {
+            headers: this.getHeaders(),
+            params: {
+              include_markdown_description: true,
+              include_custom_fields: true,
+              subtasks: true,
+            },
+          }
+        );
+        tasks.push(response.data);
+      }
+      return tasks;
+    } catch (error) {
+      console.error('Error fetching ClickUp tasks by ID:', error);
+      throw new Error('Failed to fetch ClickUp tasks by ID');
+    }
+  }
+
   async getTeams() {
     try {
       const response = await axios.get(
@@ -103,14 +128,40 @@ export class ClickUpClient {
     }
   }
 
+  private getAssigneeNames(task: ClickupTask): string {
+    if (!task.assignees || task.assignees.length === 0) {
+      return 'Unassigned';
+    }
+
+    return task.assignees
+      .map((assignee) => assignee.username)
+      .join(', ');
+  }
+
   formatTasksForReport(tasks: ClickupTask[]): string {
     if (tasks.length === 0) {
       return 'No tasks found.';
     }
 
-    const taskSummaries = tasks.map((task) => {
+    const taskSummaries: string[] = [];
+
+    tasks.forEach((task) => {
       const dueDate = task.due_date ? new Date(parseInt(task.due_date)).toLocaleDateString() : 'No due date';
-      return `- [${task.status.status}] ${task.name} (Due: ${dueDate})`;
+      const assignees = this.getAssigneeNames(task);
+      taskSummaries.push(`- [${task.status.status}] ${task.name} (Assigned to: ${assignees}, Due: ${dueDate})`);
+
+      // Include subtasks if they exist
+      if ((task as any).subtasks && Array.isArray((task as any).subtasks)) {
+        (task as any).subtasks.forEach((subtask: ClickupTask) => {
+          const subtaskDueDate = subtask.due_date
+            ? new Date(parseInt(subtask.due_date)).toLocaleDateString()
+            : 'No due date';
+          const subtaskAssignees = this.getAssigneeNames(subtask);
+          taskSummaries.push(
+            `  └─ [${subtask.status.status}] ${subtask.name} (Assigned to: ${subtaskAssignees}, Due: ${subtaskDueDate})`
+          );
+        });
+      }
     });
 
     return taskSummaries.join('\n');

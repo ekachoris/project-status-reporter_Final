@@ -40,7 +40,7 @@ Please generate a professional status update based on this information.`;
       const response = await axios.post(
         `${CLAUDE_API_BASE}/messages`,
         {
-          model: 'claude-3-5-sonnet-20241022',
+          model: 'claude-sonnet-4-20250514',
           max_tokens: 500,
           system: systemPrompt,
           messages: [
@@ -62,6 +62,53 @@ Please generate a professional status update based on this information.`;
     } catch (error) {
       console.error('Error generating status update:', error);
       throw new Error('Failed to generate status update');
+    }
+  }
+
+  async generateCondensedSummary(
+    projectName: string,
+    taskData: string,
+    customPrompt: string
+  ): Promise<string> {
+    try {
+      const systemPrompt = `You are a professional executive communicator.
+Generate a 2-3 sentence executive summary that is suitable for C-level executives.
+Include the main accomplishment, current status, and any critical blockers.`;
+
+      const userPrompt = `Project: ${projectName}
+
+Custom Instructions: ${customPrompt}
+
+Task Data from ClickUp:
+${taskData}
+
+Please generate a 2-3 sentence executive summary for this project.`;
+
+      const response = await axios.post(
+        `${CLAUDE_API_BASE}/messages`,
+        {
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 200,
+          system: systemPrompt,
+          messages: [
+            {
+              role: 'user',
+              content: userPrompt,
+            },
+          ],
+        },
+        { headers: this.getHeaders() }
+      );
+
+      const content = response.data.content[0];
+      if (content.type === 'text') {
+        return content.text;
+      }
+
+      throw new Error('Unexpected response format from Claude API');
+    } catch (error) {
+      console.error('Error generating condensed summary:', error);
+      throw new Error('Failed to generate condensed summary');
     }
   }
 }

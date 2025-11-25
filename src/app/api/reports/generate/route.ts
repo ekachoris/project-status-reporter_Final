@@ -4,6 +4,7 @@ import { Project } from '@/lib/entities/Project';
 import { Report } from '@/lib/entities/Report';
 import { Settings } from '@/lib/entities/Settings';
 import { ClickUpClient } from '@/lib/services/clickup';
+import { JiraClient } from '@/lib/services/jira';
 import { ClaudeClient } from '@/lib/services/claude';
 
 export async function POST(request: NextRequest) {
@@ -23,15 +24,21 @@ export async function POST(request: NextRequest) {
     const clickupApiKey = settingsMap['clickupApiKey'];
     const claudeApiKey = settingsMap['claudeApiKey'];
     const teamId = settingsMap['clickupTeamId'];
+    const jiraUrl = settingsMap['jiraUrl'];
+    const jiraUsername = settingsMap['jiraUsername'];
+    const jiraApiToken = settingsMap['jiraApiToken'];
 
-    if (!clickupApiKey || !claudeApiKey) {
+    if (!claudeApiKey) {
       return NextResponse.json(
-        { error: 'Missing API keys in settings' },
+        { error: 'Claude API key is required' },
         { status: 400 }
       );
     }
 
-    const clickupClient = new ClickUpClient(clickupApiKey);
+    const clickupClient = clickupApiKey ? new ClickUpClient(clickupApiKey) : null;
+    const jiraClient = jiraUrl && jiraUsername && jiraApiToken
+      ? new JiraClient(jiraUrl, jiraUsername, jiraApiToken)
+      : null;
     const claudeClient = new ClaudeClient(claudeApiKey);
 
     // Get all active projects
@@ -39,40 +46,110 @@ export async function POST(request: NextRequest) {
       where: { active: true },
     });
 
-    const reportData: Array<{ name: string; status: string; deadline?: string }> = [];
+    const reportData: Array<{
+      name: string;
+      status: string;
+      condensedStatus?: string;
+      deadline?: string;
+      includeInBossReport: boolean;
+    }> = [];
     const reportDetails: Array<{ projectId: string; content: string; clickupData: string }> = [];
+
+    const formatDeadline = (deadline: any) => {
+      if (!deadline) return undefined;
+      if (typeof deadline === 'string') return deadline;
+      if (deadline instanceof Date) return deadline.toLocaleDateString();
+      return undefined;
+    };
 
     // Process each project
     for (const project of projects) {
       try {
         let tasksData = '';
 
-        // Get tasks from ClickUp
-        if (project.clickupListId) {
-          const tasks = await clickupClient.getListTasks(project.clickupListId);
-          tasksData = clickupClient.formatTasksForReport(tasks);
-        } else if (project.searchKeywords && teamId) {
-          const tasks = await clickupClient.searchTasks(teamId, project.searchKeywords);
-          tasksData = clickupClient.formatTasksForReport(tasks);
+        // Get tasks - priority: ClickUp Task IDs > Jira Issue Keys > ClickUp List ID > Jira JQL > ClickUp Keywords
+        if (project.taskIds) {
+          if (!clickupClient) {
+            tasksData = 'ClickUp API key not configured.';
+          } else {
+            const taskIdArray = project.taskIds
+              .split(',')
+              .map((id) => id.trim())
+              .filter((id) => id);
+            if (taskIdArray.length > 0) {
+              const tasks = await clickupClient.getTasksById(taskIdArray);
+              tasksData = clickupClient.formatTasksForReport(tasks);
+            } else {
+              tasksData = 'No valid task IDs provided.';
+            }
+          }
+        } else if (project.jiraIssueKeys) {
+          if (!jiraClient) {
+            tasksData = 'Jira configuration not provided in settings.';
+          } else {
+            const issueKeyArray = project.jiraIssueKeys
+              .split(',')
+              .map((key) => key.trim())
+              .filter((key) => key);
+            if (issueKeyArray.length > 0) {
+              const issues = await jiraClient.getIssuesByKey(issueKeyArray);
+              tasksData = jiraClient.formatIssuesForReport(issues);
+            } else {
+              tasksData = 'No valid Jira issue keys provided.';
+            }
+          }
+        } else if (project.clickupListId) {
+          if (!clickupClient) {
+            tasksData = 'ClickUp API key not configured.';
+          } else {
+            const tasks = await clickupClient.getListTasks(project.clickupListId);
+            tasksData = clickupClient.formatTasksForReport(tasks);
+          }
+        } else if (project.jiraJQL) {
+          if (!jiraClient) {
+            tasksData = 'Jira configuration not provided in settings.';
+          } else {
+            const issues = await jiraClient.searchIssues(project.jiraJQL);
+            tasksData = jiraClient.formatIssuesForReport(issues);
+          }
+        } else if (project.searchKeywords) {
+          if (!clickupClient) {
+            tasksData = 'ClickUp API key not configured.';
+          } else if (!teamId) {
+            tasksData = 'ClickUp Team ID not configured for keyword search.';
+          } else {
+            const tasks = await clickupClient.searchTasks(teamId, project.searchKeywords);
+            tasksData = clickupClient.formatTasksForReport(tasks);
+          }
         } else {
-          tasksData = 'No ClickUp configuration for this project.';
+          tasksData = 'No ClickUp or Jira configuration for this project.';
         }
 
-        // Generate status update using Claude
+        // Generate detailed status update
         const statusUpdate = await claudeClient.generateStatusUpdate(
           project.name,
           tasksData,
           project.customPrompt
         );
 
-        const deadline = project.deadline
-          ? project.deadline.toLocaleDateString()
-          : undefined;
+        // Generate condensed summary if needed for boss report
+        let condensedStatus: string | undefined;
+        if (project.includeInBossReport) {
+          condensedStatus = await claudeClient.generateCondensedSummary(
+            project.name,
+            tasksData,
+            project.customPrompt
+          );
+        }
+
+        const deadline = formatDeadline(project.deadline);
 
         reportData.push({
           name: project.name,
           status: statusUpdate,
+          condensedStatus,
           deadline,
+          includeInBossReport: project.includeInBossReport,
         });
 
         reportDetails.push({
@@ -85,7 +162,9 @@ export async function POST(request: NextRequest) {
         reportData.push({
           name: project.name,
           status: 'Error generating status update.',
-          deadline: project.deadline?.toLocaleDateString(),
+          condensedStatus: 'Error generating summary.',
+          deadline: formatDeadline(project.deadline),
+          includeInBossReport: project.includeInBossReport,
         });
       }
     }

@@ -25,7 +25,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { name, description, clickupListId, searchKeywords, customPrompt, deadline } = body;
+    const { name, description, clickupListId, taskIds, searchKeywords, jiraProjectKey, jiraIssueKeys, jiraJQL, customPrompt, deadline, includeInBossReport } = body;
 
     if (!name || !customPrompt) {
       return NextResponse.json(
@@ -39,12 +39,17 @@ export async function POST(request: NextRequest) {
 
     const project = projectRepository.create({
       name,
-      description,
+      description: description || null,
       clickupListId: clickupListId || null,
+      taskIds: taskIds || null,
+      jiraProjectKey: jiraProjectKey || null,
+      jiraIssueKeys: jiraIssueKeys || null,
+      jiraJQL: jiraJQL || null,
       searchKeywords: searchKeywords || '',
       customPrompt,
       deadline: deadline ? new Date(deadline) : null,
       active: true,
+      includeInBossReport: includeInBossReport !== false,
     });
 
     const savedProject = await projectRepository.save(project);
