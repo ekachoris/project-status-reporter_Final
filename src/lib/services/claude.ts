@@ -97,9 +97,13 @@ Please generate a professional status update based on this information.`;
       }
 
       throw new Error('Unexpected response format from Claude API');
-    } catch (error) {
-      console.error('Error generating status update:', error);
-      throw new Error('Failed to generate status update');
+    } catch (error: any) {
+      if (error.response?.status === 429) {
+        console.error('Error generating status update: Rate limited (429) after retries');
+      } else {
+        console.error('Error generating status update:', error.message || error);
+      }
+      throw error;
     }
   }
 
@@ -143,9 +147,13 @@ Please generate a 2-3 sentence executive summary for this project.`;
       }
 
       throw new Error('Unexpected response format from Claude API');
-    } catch (error) {
-      console.error('Error generating condensed summary:', error);
-      throw new Error('Failed to generate condensed summary');
+    } catch (error: any) {
+      if (error.response?.status === 429) {
+        console.error('Error generating condensed summary: Rate limited (429) after retries');
+      } else {
+        console.error('Error generating condensed summary:', error.message || error);
+      }
+      throw error;
     }
   }
 }
