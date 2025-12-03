@@ -32,6 +32,9 @@ export class Project {
   @Column({ type: 'text' })
   customPrompt!: string;
 
+  @Column({ type: 'text', nullable: true })
+  customPromptBoss: string | null = null;
+
   @Column({ type: 'date', nullable: true })
   deadline: Date | null = null;
 
@@ -40,6 +43,9 @@ export class Project {
 
   @Column({ default: true })
   includeInBossReport!: boolean;
+
+  @Column({ type: 'integer', default: 0 })
+  displayOrder!: number;
 
   @CreateDateColumn()
   createdAt!: Date;

@@ -9,7 +9,7 @@ export async function PUT(
   const { id: projectId } = await params;
   try {
     const body = await request.json();
-    const { name, description, clickupListId, taskIds, searchKeywords, jiraProjectKey, jiraIssueKeys, jiraJQL, customPrompt, deadline, includeInBossReport } = body;
+    const { name, description, clickupListId, taskIds, searchKeywords, jiraProjectKey, jiraIssueKeys, jiraJQL, customPrompt, customPromptBoss, deadline, includeInBossReport } = body;
 
     if (!name || !customPrompt) {
       return NextResponse.json(
@@ -41,6 +41,7 @@ export async function PUT(
     project.jiraJQL = jiraJQL || null;
     project.searchKeywords = searchKeywords || '';
     project.customPrompt = customPrompt;
+    project.customPromptBoss = customPromptBoss || null;
     project.deadline = deadline ? new Date(deadline) : null;
     project.includeInBossReport = includeInBossReport !== false;
 

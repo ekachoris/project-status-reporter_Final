@@ -15,15 +15,24 @@ export const AppDataSource = new DataSource({
 });
 
 let isInitialized = false;
+let initializationPromise: Promise<void> | null = null;
 
 export async function initializeDatabase() {
   if (isInitialized) return;
 
-  if (!AppDataSource.isInitialized) {
-    await AppDataSource.initialize();
+  // If initialization is already in progress, wait for it
+  if (initializationPromise) {
+    return initializationPromise;
   }
 
-  isInitialized = true;
+  initializationPromise = (async () => {
+    if (!AppDataSource.isInitialized) {
+      await AppDataSource.initialize();
+    }
+    isInitialized = true;
+  })();
+
+  await initializationPromise;
 }
 
 export async function getDatabase() {

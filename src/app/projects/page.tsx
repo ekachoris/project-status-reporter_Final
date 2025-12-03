@@ -14,9 +14,11 @@ interface Project {
   jiraJQL: string | null;
   searchKeywords: string;
   customPrompt: string;
+  customPromptBoss: string | null;
   deadline: string | null;
   active: boolean;
   includeInBossReport: boolean;
+  displayOrder: number;
 }
 
 export default function ProjectsPage() {
@@ -34,6 +36,7 @@ export default function ProjectsPage() {
     jiraJQL: '',
     searchKeywords: '',
     customPrompt: '',
+    customPromptBoss: '',
     deadline: '',
     includeInBossReport: true,
   });
@@ -110,6 +113,7 @@ export default function ProjectsPage() {
       jiraJQL: project.jiraJQL || '',
       searchKeywords: project.searchKeywords,
       customPrompt: project.customPrompt,
+      customPromptBoss: project.customPromptBoss || '',
       deadline: project.deadline || '',
       includeInBossReport: project.includeInBossReport,
     });
@@ -136,6 +140,26 @@ export default function ProjectsPage() {
     }
   };
 
+  const handleReorder = async (projectId: string, direction: 'up' | 'down') => {
+    try {
+      const response = await fetch('/api/projects', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId, direction }),
+      });
+
+      if (response.ok) {
+        const updatedProjects = await response.json();
+        setProjects(updatedProjects);
+      } else {
+        alert('Failed to reorder project');
+      }
+    } catch (error) {
+      console.error('Error reordering project:', error);
+      alert('Error reordering project');
+    }
+  };
+
   const resetForm = () => {
     setFormData({
       name: '',
@@ -147,6 +171,7 @@ export default function ProjectsPage() {
       jiraJQL: '',
       searchKeywords: '',
       customPrompt: '',
+      customPromptBoss: '',
       deadline: '',
       includeInBossReport: true,
     });
@@ -337,6 +362,26 @@ export default function ProjectsPage() {
                   className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   required
                 />
+                <p className="text-xs text-gray-500 mt-1">
+                  Used for detailed manager report
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Custom Prompt (Boss Report)
+                </label>
+                <textarea
+                  name="customPromptBoss"
+                  value={formData.customPromptBoss}
+                  onChange={handleInputChange}
+                  placeholder="e.g., Create a concise executive summary focusing on key outcomes and milestones. Keep it brief."
+                  rows={4}
+                  className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  Optional - Leave empty to use the manager report prompt for boss reports
+                </p>
               </div>
 
               <div>
@@ -391,11 +436,27 @@ export default function ProjectsPage() {
               <p className="text-gray-500">No projects yet. Create one to get started!</p>
             </div>
           ) : (
-            projects.map((project) => (
+            projects.map((project, index) => (
               <div key={project.id} className="bg-white rounded-lg shadow p-6">
                 <div className="flex justify-between items-start mb-2">
                   <h3 className="text-xl font-bold">{project.name}</h3>
                   <div className="flex gap-2">
+                    <button
+                      onClick={() => handleReorder(project.id, 'up')}
+                      disabled={index === 0}
+                      className="px-3 py-1 text-sm bg-gray-400 text-white rounded hover:bg-gray-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                      title="Move up"
+                    >
+                      ↑
+                    </button>
+                    <button
+                      onClick={() => handleReorder(project.id, 'down')}
+                      disabled={index === projects.length - 1}
+                      className="px-3 py-1 text-sm bg-gray-400 text-white rounded hover:bg-gray-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                      title="Move down"
+                    >
+                      ↓
+                    </button>
                     <button
                       onClick={() => handleEdit(project)}
                       className="px-3 py-1 text-sm bg-blue-500 text-white rounded hover:bg-blue-600"

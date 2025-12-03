@@ -9,6 +9,10 @@ import { ClaudeClient } from '@/lib/services/claude';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+const replacePlaceholders = (prompt: string, taskData: string): string => {
+  return prompt.replace(/{taskData}/g, taskData);
+};
+
 export async function POST(request: NextRequest) {
   try {
     const db = await getDatabase();
@@ -43,9 +47,10 @@ export async function POST(request: NextRequest) {
       : null;
     const claudeClient = new ClaudeClient(claudeApiKey);
 
-    // Get all active projects
+    // Get all active projects, ordered by displayOrder
     const projects = await projectRepository.find({
       where: { active: true },
+      order: { displayOrder: 'ASC' },
     });
 
     const reportData: Array<{
@@ -79,7 +84,7 @@ export async function POST(request: NextRequest) {
         // Get tasks - priority: ClickUp Task IDs > Jira Issue Keys > ClickUp List ID > Jira JQL > ClickUp Keywords
         if (project.taskIds) {
           if (!clickupClient) {
-            tasksData = 'ClickUp API key not configured.';
+            tasksData = JSON.stringify({ error: 'ClickUp API key not configured.' });
           } else {
             const taskIdArray = project.taskIds
               .split(',')
@@ -87,14 +92,14 @@ export async function POST(request: NextRequest) {
               .filter((id) => id);
             if (taskIdArray.length > 0) {
               const tasks = await clickupClient.getTasksById(taskIdArray);
-              tasksData = clickupClient.formatTasksForReport(tasks);
+              tasksData = clickupClient.formatTasksAsJSON(tasks);
             } else {
-              tasksData = 'No valid task IDs provided.';
+              tasksData = JSON.stringify({ error: 'No valid task IDs provided.' });
             }
           }
         } else if (project.jiraIssueKeys) {
           if (!jiraClient) {
-            tasksData = 'Jira configuration not provided in settings.';
+            tasksData = JSON.stringify({ error: 'Jira configuration not provided in settings.' });
           } else {
             const issueKeyArray = project.jiraIssueKeys
               .split(',')
@@ -102,52 +107,55 @@ export async function POST(request: NextRequest) {
               .filter((key) => key);
             if (issueKeyArray.length > 0) {
               const issues = await jiraClient.getIssuesByKey(issueKeyArray);
-              tasksData = jiraClient.formatIssuesForReport(issues);
+              tasksData = jiraClient.formatIssuesAsJSON(issues);
             } else {
-              tasksData = 'No valid Jira issue keys provided.';
+              tasksData = JSON.stringify({ error: 'No valid Jira issue keys provided.' });
             }
           }
         } else if (project.clickupListId) {
           if (!clickupClient) {
-            tasksData = 'ClickUp API key not configured.';
+            tasksData = JSON.stringify({ error: 'ClickUp API key not configured.' });
           } else {
             const tasks = await clickupClient.getListTasks(project.clickupListId);
-            tasksData = clickupClient.formatTasksForReport(tasks);
+            tasksData = clickupClient.formatTasksAsJSON(tasks);
           }
         } else if (project.jiraJQL) {
           if (!jiraClient) {
-            tasksData = 'Jira configuration not provided in settings.';
+            tasksData = JSON.stringify({ error: 'Jira configuration not provided in settings.' });
           } else {
             const issues = await jiraClient.searchIssues(project.jiraJQL);
-            tasksData = jiraClient.formatIssuesForReport(issues);
+            tasksData = jiraClient.formatIssuesAsJSON(issues);
           }
         } else if (project.searchKeywords) {
           if (!clickupClient) {
-            tasksData = 'ClickUp API key not configured.';
+            tasksData = JSON.stringify({ error: 'ClickUp API key not configured.' });
           } else if (!teamId) {
-            tasksData = 'ClickUp Team ID not configured for keyword search.';
+            tasksData = JSON.stringify({ error: 'ClickUp Team ID not configured for keyword search.' });
           } else {
             const tasks = await clickupClient.searchTasks(teamId, project.searchKeywords);
-            tasksData = clickupClient.formatTasksForReport(tasks);
+            tasksData = clickupClient.formatTasksAsJSON(tasks);
           }
         } else {
-          tasksData = 'No ClickUp or Jira configuration for this project.';
+          tasksData = JSON.stringify({ error: 'No ClickUp or Jira configuration for this project.' });
         }
 
         // Generate detailed status update
+        const enrichedManagerPrompt = replacePlaceholders(project.customPrompt, tasksData);
         const statusUpdate = await claudeClient.generateStatusUpdate(
           project.name,
           tasksData,
-          project.customPrompt
+          enrichedManagerPrompt
         );
 
         // Generate condensed summary if needed for boss report
         let condensedStatus: string | undefined;
         if (project.includeInBossReport) {
+          const bossPrompt = project.customPromptBoss || project.customPrompt;
+          const enrichedBossPrompt = replacePlaceholders(bossPrompt, tasksData);
           condensedStatus = await claudeClient.generateCondensedSummary(
             project.name,
             tasksData,
-            project.customPrompt
+            enrichedBossPrompt
           );
         }
 
@@ -179,6 +187,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Save reports to database
+    // Report on the CURRENT week (the week starting today/this Monday)
     const now = new Date();
     const weekStartDate = new Date(now);
     weekStartDate.setDate(now.getDate() - now.getDay());
